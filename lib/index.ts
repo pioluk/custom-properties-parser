@@ -108,7 +108,10 @@ function parseFunc(func: Func, customPropertyRegistry: PropertyRegistry): Proper
 	if ("value" in args[0]) {
 		const customPropertyName = args[0].value;
 		if (customPropertyRegistry.has(customPropertyName)) {
-			return customPropertyRegistry.get(customPropertyName);
+			const value = customPropertyRegistry.get(customPropertyName);
+			if (value !== undefined) {
+				return value;
+			}
 		}
 	}
 

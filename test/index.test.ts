@@ -127,6 +127,11 @@ test("alias with a multi-value fallback", async () => {
 	deepStrictEqual(result, { "--x": "red blue" });
 });
 
+test("fallback is used when a referenced property is unresolved", async () => {
+	const result = await parse(":root { --a: var(--missing); --b: var(--a, red); }");
+	deepStrictEqual(result, { "--a": undefined, "--b": "red" });
+});
+
 test("alias non-existent variable without fallback", async () => {
 	const input = `
 		:root {
