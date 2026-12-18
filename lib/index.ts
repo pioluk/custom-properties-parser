@@ -11,23 +11,48 @@ import { type JoinableChunk, join, Punctuation, Value } from "./joinable.js";
 
 export type PropertyValue = undefined | number | string;
 
-type PropertyRegistry = Map<string, PropertyValue>;
+type PropertyRegistry = { has: (name: string) => boolean; get: (name: string) => PropertyValue };
 type Result = Record<string, PropertyValue>;
 
 export default async function parse(input: string): Promise<Result> {
-	const customPropertyRegistry = new Map<string, PropertyValue>();
+	const declarations = new Map<string, Root>();
+	const values = new Map<string, PropertyValue>();
+	const resolving = new Set<string>();
+	const customPropertyRegistry: PropertyRegistry = {
+		has: (name) => declarations.has(name),
+		get: (name) => {
+			if (values.has(name)) {
+				return values.get(name);
+			}
+
+			const root = declarations.get(name);
+			if (!root || resolving.has(name)) {
+				return undefined;
+			}
+
+			resolving.add(name);
+			const value = getValue(root, customPropertyRegistry);
+			resolving.delete(name);
+			values.set(name, value);
+
+			return value;
+		},
+	};
 
 	const { css } = await sass.compileStringAsync(input);
 	const result = await postcss().process(css, { from: undefined, map: false });
 	result.root?.walkDecls((decl) => {
 		if (isCustomProperty(decl)) {
 			const { prop, value } = decl;
-			const parsed = parseValue(value);
-			customPropertyRegistry.set(prop, getValue(parsed, customPropertyRegistry));
+			declarations.set(prop, parseValue(value));
 		}
 	});
 
-	return mapToRecord(customPropertyRegistry);
+	for (const name of declarations.keys()) {
+		customPropertyRegistry.get(name);
+	}
+
+	return mapToRecord(values);
 }
 
 function isCustomProperty(node: Declaration): boolean {
@@ -43,6 +68,7 @@ function collectNodes(nodes: ChildNode[], customPropertyRegistry: PropertyRegist
 		// If we have only one node, then parse it separately without joining to prevent converting number to string
 		return parseNode(nodes[0], customPropertyRegistry).value;
 	}
+
 	return join(nodes.map((node) => parseNode(node, customPropertyRegistry)));
 }
 

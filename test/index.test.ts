@@ -106,6 +106,11 @@ test("alias", async () => {
 	deepStrictEqual(result, { "--var-1": "#beeeef", "--var-2": "#beeeef" });
 });
 
+test("alias resolves a later declaration", async () => {
+	const result = await parse(":root { --b: var(--a); --a: red; }");
+	deepStrictEqual(result, { "--b": "red", "--a": "red" });
+});
+
 test("alias with fallback", async () => {
 	const input = `
 		:root {
