@@ -132,6 +132,44 @@ test("fallback is used when a referenced property is unresolved", async () => {
 	deepStrictEqual(result, { "--a": undefined, "--b": "red" });
 });
 
+test("an unresolved component invalidates a multi-value property", async () => {
+	const result = await parse(":root { --x: 1px var(--missing); --y: var(--x, red); }");
+	deepStrictEqual(result, { "--x": undefined, "--y": "red" });
+});
+
+test("self-referencing property with fallback is invalid", async () => {
+	const result = await parse(":root { --a: var(--a, red); }");
+	deepStrictEqual(result, { "--a": undefined });
+});
+
+test("cyclic aliases with fallback are invalid regardless of declaration order", async () => {
+	const forward = await parse(":root { --a: var(--b, red); --b: var(--a); }");
+	deepStrictEqual(forward, { "--a": undefined, "--b": undefined });
+
+	const reverse = await parse(":root { --b: var(--a); --a: var(--b, red); }");
+	deepStrictEqual(reverse, { "--a": undefined, "--b": undefined });
+});
+
+test("properties outside a cycle can fall back to it", async () => {
+	const result = await parse(":root { --a: var(--b, red); --b: var(--a); --c: var(--a, green); }");
+	deepStrictEqual(result, { "--a": undefined, "--b": undefined, "--c": "green" });
+
+	const dependentFirst = await parse(
+		":root { --c: var(--a, green); --a: var(--b, red); --b: var(--a); }",
+	);
+	deepStrictEqual(dependentFirst, { "--a": undefined, "--b": undefined, "--c": "green" });
+});
+
+test("references in fallback arguments count for cycles", async () => {
+	const result = await parse(":root { --a: var(--b, var(--a)); --b: red; }");
+	deepStrictEqual(result, { "--a": undefined, "--b": "red" });
+});
+
+test("operator values are parsed", async () => {
+	const result = await parse(":root { --font: 12px/1.5 sans-serif; --sum: 1 + 2; }");
+	deepStrictEqual(result, { "--font": "12px / 1.5 sans-serif", "--sum": "1 + 2" });
+});
+
 test("alias non-existent variable without fallback", async () => {
 	const input = `
 		:root {

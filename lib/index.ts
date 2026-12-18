@@ -48,11 +48,99 @@ export default async function parse(input: string): Promise<Result> {
 		}
 	});
 
+	const cyclicDeclarations = findCyclicDeclarations(declarations);
+	for (const name of cyclicDeclarations) {
+		values.set(name, undefined);
+	}
+
 	for (const name of declarations.keys()) {
 		customPropertyRegistry.get(name);
 	}
 
 	return mapToRecord(values);
+}
+
+function collectVarReferences(nodes: ChildNode[], references: Set<string>): void {
+	for (const node of nodes) {
+		if (node.type === "func" && node.name === "var") {
+			const nameNode = node.nodes[0];
+			if (nameNode && "value" in nameNode) {
+				references.add(nameNode.value);
+			}
+		}
+
+		if (node.type === "func" || node.type === "interpolation") {
+			collectVarReferences(node.nodes, references);
+		}
+	}
+}
+
+function findCyclicDeclarations(declarations: Map<string, Root>): Set<string> {
+	const references = new Map<string, string[]>();
+	for (const [name, root] of declarations) {
+		const names = new Set<string>();
+		collectVarReferences(root.nodes, names);
+		references.set(
+			name,
+			[...names].filter((reference) => declarations.has(reference)),
+		);
+	}
+
+	let nextIndex = 0;
+	const indices = new Map<string, number>();
+	const lowLinks = new Map<string, number>();
+	const stack: string[] = [];
+	const onStack = new Set<string>();
+	const cyclic = new Set<string>();
+
+	const visit = (name: string): void => {
+		indices.set(name, nextIndex);
+		lowLinks.set(name, nextIndex);
+		nextIndex += 1;
+		stack.push(name);
+		onStack.add(name);
+
+		for (const reference of references.get(name) ?? []) {
+			if (!indices.has(reference)) {
+				visit(reference);
+				lowLinks.set(name, Math.min(lowLinks.get(name) ?? 0, lowLinks.get(reference) ?? 0));
+			} else if (onStack.has(reference)) {
+				lowLinks.set(name, Math.min(lowLinks.get(name) ?? 0, indices.get(reference) ?? 0));
+			}
+		}
+
+		if (lowLinks.get(name) !== indices.get(name)) {
+			return;
+		}
+
+		const component: string[] = [];
+		while (true) {
+			const member = stack.pop();
+			if (member === undefined) {
+				break;
+			}
+
+			onStack.delete(member);
+			component.push(member);
+			if (member === name) {
+				break;
+			}
+		}
+
+		if (component.length > 1 || (references.get(name) ?? []).includes(name)) {
+			for (const member of component) {
+				cyclic.add(member);
+			}
+		}
+	};
+
+	for (const name of declarations.keys()) {
+		if (!indices.has(name)) {
+			visit(name);
+		}
+	}
+
+	return cyclic;
 }
 
 function isCustomProperty(node: Declaration): boolean {
@@ -69,7 +157,12 @@ function collectNodes(nodes: ChildNode[], customPropertyRegistry: PropertyRegist
 		return parseNode(nodes[0], customPropertyRegistry).value;
 	}
 
-	return join(nodes.map((node) => parseNode(node, customPropertyRegistry)));
+	const chunks = nodes.map((node) => parseNode(node, customPropertyRegistry));
+	if (chunks.some((chunk) => chunk.value === undefined)) {
+		return undefined;
+	}
+
+	return join(chunks);
 }
 
 function parseNode(
@@ -79,7 +172,11 @@ function parseNode(
 	switch (node.type) {
 		case "word":
 		case "quoted":
+		case "operator":
 			return Value(node.value);
+
+		case "unicodeRange":
+			return Value(node.toString());
 
 		case "punctuation":
 			return Punctuation(node.value);
