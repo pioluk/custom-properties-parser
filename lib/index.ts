@@ -7,7 +7,7 @@ import {
 	type Root,
 } from "postcss-values-parser";
 import * as sass from "sass";
-import { type JoinableChunk, join, Punctuation, Value } from "./joinable.js";
+import { type JoinableChunk, join, Punctuation, Value } from "./joinable.ts";
 
 export type PropertyValue = undefined | number | string;
 

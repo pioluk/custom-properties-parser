@@ -3,6 +3,8 @@
 	"compilerOptions": {
 		"noEmit": true,
 		"module": "NodeNext",
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
 		"strict": true,
 		"esModuleInterop": true,
 		"skipLibCheck": true,

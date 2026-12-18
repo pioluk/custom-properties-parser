@@ -1,6 +1,6 @@
 import { deepEqual, deepStrictEqual } from "node:assert";
 import { test } from "node:test";
-import parse from "../lib/index.js";
+import parse from "../lib/index.ts";
 
 test("empty", async () => {
 	const input = "";
