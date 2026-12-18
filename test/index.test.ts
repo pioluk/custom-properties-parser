@@ -117,6 +117,11 @@ test("alias with fallback", async () => {
 	deepStrictEqual(result, { "--var-1": "#beeeef", "--var-2": "red" });
 });
 
+test("alias with a multi-value fallback", async () => {
+	const result = await parse(":root { --x: var(--missing, red blue); }");
+	deepStrictEqual(result, { "--x": "red blue" });
+});
+
 test("alias non-existent variable without fallback", async () => {
 	const input = `
 		:root {

@@ -86,12 +86,12 @@ function parseFunc(func: Func, customPropertyRegistry: PropertyRegistry): Proper
 		}
 	}
 
-	const fallback = args[2];
-	if (!fallback || !("value" in fallback)) {
+	const fallback = args.slice(2);
+	if (fallback.length === 0) {
 		return undefined;
 	}
 
-	return fallback.value;
+	return collectNodes(fallback, customPropertyRegistry);
 }
 
 function mapToRecord<V>(map: Map<PropertyKey, V>): Record<PropertyKey, V> {
