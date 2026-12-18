@@ -9,7 +9,7 @@
 		"url": "git+https://github.com/pioluk/custom-properties-parser.git"
 	},
 	"engines": {
-		"node": ">= 20"
+		"node": ">= 22"
 	},
 	"exports": {
 		"types": "./dist/index.d.mts",
